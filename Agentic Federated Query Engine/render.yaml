@@ -1,0 +1,37 @@
+# Learning walkthrough: Render deployment configuration specifies the existing Docker web service, Free plan, health endpoint and manual release policy.
+services:
+  - type: web
+    name: federate-query-engine
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: 'off'
+    healthCheckPath: /v1/healthz
+    envVars:
+      - key: FQE_METADATA_JDBC_URL
+        sync: false
+      - key: FQE_METADATA_USERNAME
+        sync: false
+      - key: FQE_METADATA_PASSWORD
+        sync: false
+      - key: FQE_POSTGRES_JDBC_URL
+        sync: false
+      - key: FQE_POSTGRES_USERNAME
+        sync: false
+      - key: FQE_POSTGRES_READER_PASSWORD
+        sync: false
+      - key: FQE_MYSQL_JDBC_URL
+        sync: false
+      - key: FQE_MYSQL_USERNAME
+        sync: false
+      - key: FQE_MYSQL_READER_PASSWORD
+        sync: false
+      - key: FQE_MONGO_URI
+        sync: false
+      - key: FQE_API_TOKEN
+        sync: false
+      - key: FQE_REVIEWER_TOKEN
+        sync: false

@@ -1,0 +1,33 @@
+{
+  "jdbc": [
+    {
+      "alias": "pg", "backend": "POSTGRES", "url": "jdbc:postgresql://127.0.0.1:15432/fqe_demo?connectTimeout=5&socketTimeout=5&sslmode=disable",
+      "username": "fqe_reader", "passwordEnv": "FQE_POSTGRES_READER_PASSWORD", "schemas": ["commerce"],
+      "hexOrderTables": ["commerce.olist_orders"]
+    },
+    {
+      "alias": "mysql", "backend": "MYSQL", "url": "jdbc:mysql://127.0.0.1:13306/billing?connectTimeout=5000&socketTimeout=5000&sslMode=REQUIRED",
+      "username": "fqe_reader", "passwordEnv": "FQE_MYSQL_READER_PASSWORD", "schemas": ["billing"],
+      "hexOrderTables": ["billing.olist_payments", "billing.olist_items"]
+    },
+    {
+      "alias": "ops_pg", "backend": "POSTGRES", "url": "jdbc:postgresql://127.0.0.1:15432/fqe_demo?connectTimeout=5&socketTimeout=5&sslmode=disable",
+      "username": "fqe_reader", "passwordEnv": "FQE_POSTGRES_READER_PASSWORD", "schemas": ["operations"]
+    },
+    {
+      "alias": "ops_mysql", "backend": "MYSQL", "url": "jdbc:mysql://127.0.0.1:13306/operations?connectTimeout=5000&socketTimeout=5000&sslMode=REQUIRED",
+      "username": "fqe_reader", "passwordEnv": "FQE_MYSQL_READER_PASSWORD", "schemas": ["operations"]
+    }
+  ],
+  "mongo": [
+    {
+      "alias": "mongo", "host": "127.0.0.1", "port": 17017, "authDatabase": "feedback", "username": "fqe_reader",
+      "passwordEnv": "FQE_MONGO_READER_PASSWORD", "database": "feedback", "collections": ["olist_reviews"],
+      "hexOrderTables": ["feedback.olist_reviews"], "fieldAliases": {"olist_reviews": {"_id": "record_id"}}
+    },
+    {
+      "alias": "ops_mongo", "host": "127.0.0.1", "port": 17017, "authDatabase": "operations", "username": "fqe_reader",
+      "passwordEnv": "FQE_MONGO_READER_PASSWORD", "database": "operations", "collections": ["asset_signals"]
+    }
+  ]
+}

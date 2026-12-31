@@ -1,0 +1,5 @@
+# Pinned Python database drivers and TLS certificate bundle used by cloud verification scripts.
+psycopg[binary]==3.3.10
+pymysql==1.2.4
+pymongo==4.20.3
+certifi==2026.11.20

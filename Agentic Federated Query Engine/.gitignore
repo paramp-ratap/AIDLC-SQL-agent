@@ -1,0 +1,24 @@
+# Local credentials and environment settings
+.env
+.env.*
+!.env.example
+.neon
+.agents/skills/
+kaggle.json
+*.pem
+*.key
+
+# Downloaded datasets and generated outputs
+datasets/raw/
+datasets/generated/
+benchmarks/runs/
+
+# Build outputs and editor state
+target/
+node_modules/
+dist/
+.idea/
+.vscode/
+
+# Python benchmark bytecode
+__pycache__/

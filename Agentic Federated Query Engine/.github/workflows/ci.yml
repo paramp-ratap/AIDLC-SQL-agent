@@ -1,0 +1,133 @@
+# Learning walkthrough: GitHub Actions runs clean verification on PR and main changes. The manual deployment job is permitted only after verification and confirms the exact live Git commit.
+name: Continuous integration and delivery
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the verified main commit to Render Free
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Verify Java, databases and packaged workbench
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Create isolated synthetic fixtures
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import secrets
+          keys = ('FQE_POSTGRES_ADMIN_PASSWORD', 'FQE_POSTGRES_READER_PASSWORD',
+                  'FQE_MYSQL_ADMIN_PASSWORD', 'FQE_MYSQL_READER_PASSWORD',
+                  'FQE_MONGO_ADMIN_PASSWORD', 'FQE_MONGO_READER_PASSWORD',
+                  'FQE_METADATA_PASSWORD', 'FQE_API_TOKEN', 'FQE_REVIEWER_TOKEN')
+          with Path('infra/.env').open('x', encoding='ascii') as env:
+              for key in keys:
+                  value = secrets.token_hex(32)
+                  print(f'::add-mask::{value}')
+                  env.write(f'{key}={value}\n')
+          PY
+          docker compose --env-file infra/.env -f infra/compose.yaml --profile mongo up -d --wait
+          set -a
+          source infra/.env
+          set +a
+          docker compose --env-file infra/.env -f infra/compose.yaml exec -T -e FQE_METADATA_PASSWORD orders \
+            sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" --set=metadata_password="$FQE_METADATA_PASSWORD"' \
+            < infra/metadata/setup.sql
+          python infra/load_catalog_data.py --operations-only
+
+      - name: Run Java unit and portable JDBC integration tests
+        run: |
+          set -a
+          source infra/.env
+          set +a
+          cd backend
+          bash mvnw -B -ntp -Pdatabase-integration -Dit.test=JdbcLateDeliveryIT,JdbcQueryServiceIT,JobRetryIT verify
+
+      - name: Test the deployment protocol without a live deploy
+        run: python -m unittest discover -s infra/cloud -p test_deploy_verified.py
+
+      - name: Install frontend dependencies and headless Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build the production Docker image
+        run: docker build -t fqe-cloud:unit13 .
+
+      - name: Verify the production image and real browser
+        env:
+          RENDER_GIT_COMMIT: ${{ github.sha }}
+        run: python infra/cloud/verify_release.py
+
+      - name: Exercise source failure, cancellation and process recovery
+        run: python infra/cloud/verify_recovery.py
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification-reports
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            backend/target/surefire-reports/TEST-*.xml
+            backend/target/failsafe-reports/TEST-*.xml
+            benchmarks/runs/cloud/local-release.json
+            benchmarks/runs/cloud/local-recovery.json
+            benchmarks/runs/cloud/browser-results.json
+
+      - name: Stop temporary database services
+        if: always()
+        run: |
+          if [ -f infra/.env ]; then
+            docker compose --env-file infra/.env -f infra/compose.yaml --profile mongo down -v
+          fi
+
+  deploy:
+    name: Deploy verified commit to Render Free
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Trigger the release and verify its public commit
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: python3 infra/cloud/deploy_verified.py

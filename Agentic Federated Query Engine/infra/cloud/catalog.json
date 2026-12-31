@@ -1,0 +1,15 @@
+{
+  "jdbc": [
+    {
+      "alias": "ops_pg", "backend": "POSTGRES", "urlEnv": "FQE_POSTGRES_JDBC_URL",
+      "usernameEnv": "FQE_POSTGRES_USERNAME", "passwordEnv": "FQE_POSTGRES_READER_PASSWORD", "schemas": ["operations"]
+    },
+    {
+      "alias": "ops_mysql", "backend": "MYSQL", "urlEnv": "FQE_MYSQL_JDBC_URL",
+      "usernameEnv": "FQE_MYSQL_USERNAME", "passwordEnv": "FQE_MYSQL_READER_PASSWORD", "schemas": ["operations"]
+    }
+  ],
+  "mongo": [
+    {"alias": "ops_mongo", "uriEnv": "FQE_MONGO_URI", "database": "operations", "collections": ["asset_signals"]}
+  ]
+}
